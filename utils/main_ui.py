@@ -186,7 +186,7 @@ MAIN_HTML = """
     <header>
       <div>
         <h1>BC Launcher</h1>
-        <p class="lead">Version 0.2-dev Koephi</p>
+        <p class="lead">Version 0.3-dev Koephi</p>
       </div>
     </header>
 

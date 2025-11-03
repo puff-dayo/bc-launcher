@@ -90,6 +90,14 @@ class Api:
             print("open_cache failed:", e)
             return {"ok": False, "error": str(e)}
 
+    def open_popup(self, url):
+        try:
+            popup = webview.create_window("Popup", url if url else "<html><body></body></html>",
+                                          width=900, height=700, resizable=True)
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
 
 import webview
 
@@ -107,6 +115,162 @@ def _open_game_window(server_url: str, mods: List[str]):
         )
 
         def on_loaded():
+            popup_shim_js = r"""
+            (function(){
+              if (window._patched_window_open) return;
+              window._patched_window_open = true;
+
+              function createModalIframe(url, name, specs) {
+                try {
+                  var overlay = document.createElement('div');
+                  overlay.style.position = 'fixed';
+                  overlay.style.left = '0';
+                  overlay.style.top = '0';
+                  overlay.style.width = '100%';
+                  overlay.style.height = '100%';
+                  overlay.style.zIndex = String(2147483647);
+                  overlay.style.background = 'rgba(0,0,0,0.6)';
+                  overlay.style.display = 'flex';
+                  overlay.style.alignItems = 'center';
+                  overlay.style.justifyContent = 'center';
+
+                  var container = document.createElement('div');
+                  container.style.position = 'relative';
+                  container.style.width = '90%';
+                  container.style.height = '90%';
+                  container.style.background = 'white';
+                  container.style.borderRadius = '6px';
+                  container.style.overflow = 'hidden';
+                  container.style.boxShadow = '0 0 12px rgba(0,0,0,0.5)';
+                  container.addEventListener('click', function(e){ e.stopPropagation(); });
+
+                  var closeBtn = document.createElement('button');
+                  closeBtn.textContent = '×';
+                  closeBtn.style.position = 'absolute';
+                  closeBtn.style.right = '12px';
+                  closeBtn.style.top = '8px';
+                  closeBtn.style.zIndex = '10000000';
+                  closeBtn.style.fontSize = '22px';
+                  closeBtn.style.background = 'transparent';
+                  closeBtn.style.border = 'none';
+                  closeBtn.style.cursor = 'pointer';
+                  closeBtn.addEventListener('click', function(ev){ ev.stopPropagation(); try{ document.body.removeChild(overlay); }catch(e){} });
+
+                  var iframe = document.createElement('iframe');
+                  iframe.style.width = '100%';
+                  iframe.style.height = '100%';
+                  iframe.style.border = 'none';
+                  iframe.style.display = 'block';
+
+                  if (!url || String(url).indexOf('about:') === 0) {
+                    try { iframe.src = 'about:blank'; } catch(e){ console.warn('set iframe.src failed', e); }
+                  } else {
+                    try { iframe.src = url; } catch (e) { console.warn('set iframe src failed', e); }
+                  }
+
+                  container.appendChild(closeBtn);
+                  container.appendChild(iframe);
+                  overlay.appendChild(container);
+
+                  overlay.addEventListener('click', function(){ try { document.body.removeChild(overlay); } catch(e){} });
+
+                  document.body.appendChild(overlay);
+
+                  var proxy = {
+                    _closed: false,
+                    close: function(){
+                      if (this._closed) return;
+                      this._closed = true;
+                      try{ document.body.removeChild(overlay); }catch(e){}
+                    },
+                    focus: function(){
+                      try { iframe.contentWindow && iframe.contentWindow.focus && iframe.contentWindow.focus(); }catch(e){}
+                    },
+                    postMessage: function(msg, targetOrigin){
+                      try { iframe.contentWindow && iframe.contentWindow.postMessage(msg, targetOrigin || '*'); }catch(e){}
+                    },
+                    document: undefined
+                  };
+
+                  function tryExposeDocument() {
+                    try {
+                      var doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                      if (!doc) return false;
+
+                      proxy.document = {
+                        open: function(){ try { if (doc.open) doc.open(); }catch(e){console.error(e);} },
+                        write: function(s){
+                          try {
+                            if (doc.open) doc.open();
+                            doc.write(s);
+                            if (doc.close) doc.close();
+                          } catch(e) {
+                            console.error('proxy.document.write failed', e);
+                          }
+                        },
+                        close: function(){ try { if (doc.close) doc.close(); }catch(e){console.error(e);} }
+                      };
+
+                      try { if (iframe.contentWindow) iframe.contentWindow.opener = window; } catch(e) {}
+
+                      return true;
+                    } catch (ex) {
+                      return false;
+                    }
+                  }
+
+                  var exposed = tryExposeDocument();
+                  if (!exposed) {
+                    iframe.addEventListener('load', function(){
+                      tryExposeDocument();
+                    }, { once: true });
+                  }
+
+                  return proxy;
+                } catch (ex) {
+                  console.error('createModalIframe exception', ex);
+                  return null;
+                }
+              }
+
+              var originalOpen = window.open.bind(window);
+
+              window.open = function(url, name, specs) {
+                try {
+                  if (!url || String(url).indexOf('about:') === 0) {
+                    return createModalIframe('', name, specs);
+                  }
+                  if (/^https?:\/\//i.test(url)) {
+                    return createModalIframe(url, name, specs);
+                  }
+                } catch (e) {
+                  console.warn('window.open shim error', e);
+                }
+                try { return originalOpen(url, name, specs); } catch(e) { return null; }
+              };
+
+              document.addEventListener('click', function(e){
+                try {
+                  var el = e.target;
+                  while (el && el !== document) {
+                    if (el.tagName && el.tagName.toLowerCase() === 'a' && el.target === '_blank' && el.href) {
+                      e.preventDefault();
+                      window.open(el.href, '_blank');
+                      return;
+                    }
+                    el = el.parentNode;
+                  }
+                } catch (ex) { /* noop */ }
+              }, true);
+
+            })();
+            """
+
+            try:
+                game_win.evaluate_js(popup_shim_js)
+            except Exception as e:
+                print("[inject shim] failed:", e)
+
             for mod_url in mods:
                 try:
                     r = requests.get(mod_url, timeout=10, proxies=get_proxies())
@@ -130,9 +294,13 @@ def _open_game_window(server_url: str, mods: List[str]):
                         pass
                 except Exception as e:
                     print(f"[inject] failed {mod_url}: {e}")
-                    game_win.evaluate_js(f'alert("[inject] failed {mod_url}: {e}")')
+                    try:
+                        game_win.evaluate_js(f'alert("[inject] failed {mod_url}: {e}")')
+                    except Exception:
+                        pass
 
         game_win.events.loaded += on_loaded
+
     except Exception as e:
         print("Failed to open game window:", e, traceback.format_exc())
 
@@ -153,6 +321,8 @@ def start_main_ui():
         js_api=api
     )
     webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
+    webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
+
     webview.start(gui='edgechromium', debug=True, ssl=True,
                   storage_path=str(CACHE_DIR), private_mode=False)
 
