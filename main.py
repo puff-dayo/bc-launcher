@@ -322,6 +322,7 @@ def start_main_ui():
     )
     webview.settings['OPEN_DEVTOOLS_IN_DEBUG'] = False
     webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
+    webview.settings['ALLOW_DOWNLOADS'] = True
 
     webview.start(gui='edgechromium', debug=True, ssl=True,
                   storage_path=str(CACHE_DIR), private_mode=False)
