@@ -9,7 +9,7 @@ python -m nuitka ^
   --output-dir=build ^
   --remove-output ^
   --follow-imports ^
-  --windows-console-mode=disable ^
+  --windows-console-mode=attach ^
   main.py
 
 echo.

@@ -14,8 +14,8 @@ def fallback_servers():
     version = f"R{v_number}"
     return [
         {"version": version, "url": f"https://www.bondageprojects.elementfx.com/{version}/BondageClub/"},
-        {"version": version, "url": f"https://www.bondage-europe.com/{version}/"},
-        {"version": version, "url": f"https://www.bondageprojects.elementfx.com/{version}/"},
+        {"version": version, "url": f"https://www.bondage-europe.com/{version}/BondageClub/"},
+        {"version": version, "url": f"https://www.bondageprojects.elementfx.com/{version}/BondageClub/"},
     ]
 
 

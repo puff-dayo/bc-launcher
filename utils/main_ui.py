@@ -1,25 +1,53 @@
 MAIN_HTML = """
 <!doctype html>
-<html>
+<html data-theme="dark">
 <head>
   <meta charset="utf-8"/>
   <title>BC Launcher</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
     :root {
+      --radius: 10px;
+      --gap: 14px;
+      font-family: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    :root[data-theme="dark"] {
       --bg: #0d1117;
       --panel: #161b22;
       --soft: #21262d;
+      --soft-alt: #121a22;
+      --elevated: #101822;
+      --chip: #18212a;
+      --toast-bg: #1a2835;
       --accent-blue: #3399ff;
       --accent-green: #79c99e;
       --muted: #b3c9d9;
       --text: #f0f0f0;
       --danger: #f85149;
-      --radius: 10px;
-      --gap: 14px;
-      font-family: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      --soft-hover: #1a2633;
       color-scheme: dark;
     }
+
+    :root[data-theme="light"] {
+      --bg: #f3f4f6;
+      --panel: #ffffff;
+      --soft: #f1f5f9;
+      --soft-alt: #e0edff;
+      --elevated: #f8fafc;
+      --chip: #e5edff;
+      --toast-bg: #e5f0ff;
+      --accent-blue: #2563eb;
+      --accent-green: #22c55e;
+      --text: #020617;
+      --muted: #6b7280;
+      --danger: #dc2626;
+      --soft-hover: #dbeafe;
+    
+      color-scheme: light;
+    }
+
+
     *{box-sizing:border-box}
     html,body {
       height:100%;
@@ -57,7 +85,7 @@ MAIN_HTML = """
       font-weight:700;
       font-size:18px;
     }
-    h1 {margin:0; font-size:20px; color: var(--text);} /* 改为白色 */
+    h1 {margin:0; font-size:20px; color: var(--text);}
     p.lead {margin:0; color: var(--muted); font-size:13px;}
 
     .main {display:flex; flex-direction:column; gap:var(--gap);}
@@ -65,7 +93,7 @@ MAIN_HTML = """
       background-color: var(--soft);
       border-radius: var(--radius);
       padding:14px;
-      border:1px solid rgba(255,255,255,0.05);
+      border:1px solid rgba(0,0,0,0.05);
       box-shadow: 0 0 10px rgba(0,0,0,0.4);
     }
     .card h2 {margin:0 0 10px 0; font-size:14px; color: var(--text);}
@@ -73,12 +101,12 @@ MAIN_HTML = """
     .server-row {
       display:flex; align-items:center; justify-content:space-between;
       padding:10px; border-radius:8px;
-      background-color: #121a22;
-      border:1px solid rgba(255,255,255,0.05);
+      background-color: var(--soft-alt);
+      border:1px solid rgba(0,0,0,0.05);
       transition: all 0.15s ease;
       cursor:pointer;
     }
-    .server-row:hover {background-color:#1a2633; transform:translateY(-2px);}
+    .server-row:hover {background-color:var(--soft-hover); transform:translateY(-2px);}
     .server-info {display:flex; gap:10px; align-items:center;}
     .server-badge {
       background-color: var(--accent-blue);
@@ -99,7 +127,7 @@ MAIN_HTML = """
       font-weight:600;
       cursor:pointer;
     }
-    button.btn:hover {background-color:#5fa880;}
+    button.btn:hover {filter:brightness(0.9);}
     button.pink {
       background-color: #f0d0e0;
       color:#001211;
@@ -123,14 +151,14 @@ MAIN_HTML = """
       max-height:260px;
       overflow:auto;
       padding:8px;
-      background-color:#101822;
+      background-color:var(--elevated);
       border-radius:8px;
     }
     .mod-item {
       display:flex;align-items:center;justify-content:space-between;
       padding:8px;border-radius:8px;margin-bottom:8px;
-      background-color:#18212a;
-      border:1px solid rgba(255,255,255,0.05);
+      background-color:var(--chip);
+      border:1px solid rgba(0,0,0,0.05);
       font-size:13px;
     }
     .mod-item small{color:var(--muted);}
@@ -138,8 +166,8 @@ MAIN_HTML = """
     input[type="text"], input[type="url"], input[type="number"], select {
       width:100%; padding:10px;
       border-radius:8px;
-      border:1px solid rgba(255,255,255,0.05);
-      background-color:#101822;
+      border:1px solid rgba(0,0,0,0.05);
+      background-color:var(--elevated);
       color:var(--text);
       font-size:13px;
     }
@@ -162,7 +190,7 @@ MAIN_HTML = """
       z-index:9999;
     }
     .toast {
-      background-color:#1a2835;
+      background-color:var(--toast-bg);
       color:var(--text);
       border-left:4px solid var(--accent-blue);
       padding:10px 16px;
@@ -186,8 +214,10 @@ MAIN_HTML = """
     <header>
       <div>
         <h1>BC Launcher</h1>
-        <p class="lead">Version 0.3-dev Koephi</p>
+        <p class="lead">Version 0.4-dev Koephi</p>
       </div>
+      <div style="flex:1"></div>
+      <button id="theme-toggle" class="ghost" type="button" onclick="toggleTheme()">切换为亮色</button>
     </header>
 
     <main class="main">
@@ -248,6 +278,45 @@ MAIN_HTML = """
   </div>
 
 <script>
+  const THEME_KEY = 'bc_launcher_theme';
+
+  function getPreferredTheme(){
+    try {
+      const stored = localStorage.getItem(THEME_KEY);
+      if (stored === 'light' || stored === 'dark') return stored;
+    } catch(e) {
+      // 本地存储不可用时忽略
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+      return 'light';
+    }
+    return 'dark';
+  }
+
+  function applyTheme(theme){
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = document.getElementById('theme-toggle');
+    if (btn) {
+      btn.textContent = theme === 'dark' ? '切换为亮色' : '切换为夜间';
+    }
+  }
+
+  function initTheme(){
+    const theme = getPreferredTheme();
+    applyTheme(theme);
+  }
+
+  function toggleTheme(){
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    const next = current === 'dark' ? 'light' : 'dark';
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch(e) {}
+    applyTheme(next);
+  }
+
+  initTheme();
+
   let config = {mods: [], last_server: null, proxy: {enabled:false, host:'', port:''}};
   let servers = [];
   let selectedServer = null;
@@ -350,7 +419,11 @@ MAIN_HTML = """
     if(!config.mods.length) list.innerHTML = '<div style="color:var(--muted); padding:8px">尚未添加 Mod。</div>';
   }
 
-  function removeMod(i){ config.mods.splice(i,1); populateMods(); showToast('已删除 Mod','info'); }
+  function removeMod(i){
+    config.mods.splice(i,1);
+    populateMods();
+    showToast('已删除 Mod','info');
+  }
 
   async function addMod(){
     const url = document.getElementById('new-mod-url').value.trim();
@@ -393,7 +466,10 @@ MAIN_HTML = """
     document.getElementById('proxy-port').value = p.port || '';
   }
 
-  function applyProxy(){ saveConfig(); showToast('Proxy 设置已保存，请重启程序','success'); }
+  function applyProxy(){
+    saveConfig();
+    showToast('Proxy 设置已保存，请重启程序','success');
+  }
 
   function selectLast(){
     if(!config.last_server) return showToast('无上次服务器记录','error');
@@ -404,7 +480,10 @@ MAIN_HTML = """
   }
 
   function openLogs(){
-    try { window.pywebview.api.open_cache && window.pywebview.api.open_cache(); showToast('已打开缓存目录','success'); }
+    try {
+      window.pywebview.api.open_cache && window.pywebview.api.open_cache();
+      showToast('已打开缓存目录','success');
+    }
     catch(e){ showToast('打开缓存失败','error'); }
   }
 
